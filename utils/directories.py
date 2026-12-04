@@ -10,18 +10,55 @@ PATIENTS = RAW_DATA_DIR / "PATIENTS.csv.gz"
 ICUSTAYS = RAW_DATA_DIR / "ICUSTAYS.csv.gz"
 CHARTEVENTS = RAW_DATA_DIR / "CHARTEVENTS.csv.gz"
 LABEVENTS = RAW_DATA_DIR / "LABEVENTS.csv.gz"
+OUTPUTEVENTS = RAW_DATA_DIR / "OUTPUTEVENTS.csv.gz"
+SERVICES = RAW_DATA_DIR / "SERVICES.csv.gz"
+PROCEDURE_EVENTS = RAW_DATA_DIR / "PROCEDUREEVENTS_MV.csv.gz"
+DIAGNOSES_ICD = RAW_DATA_DIR / "DIAGNOSES_ICD.csv.gz"
 
 CSV_DIRS = [
     ADMISSIONS,
     PATIENTS,
     ICUSTAYS,
     CHARTEVENTS,
-    LABEVENTS]
+    LABEVENTS,
+    OUTPUTEVENTS,
+    SERVICES,
+    PROCEDURE_EVENTS,
+    DIAGNOSES_ICD
+]
 
 SQL_DIR = ROOT_DIR / "sql"
+MIT_SQL_DIR = SQL_DIR / "mit_code"
+
 ALTER_TABLES = SQL_DIR / "alter_tables.sql"
 CLEAN_DATA = SQL_DIR / "clean_data.sql"
-CREATE_TABLES = SQL_DIR / "postgres_create_tables.sql"
+
+CREATE_TABLES = MIT_SQL_DIR / "postgres_create_tables.sql"
+
+BLOOD_GAS_FD = MIT_SQL_DIR / "blood_gas_first_day.sql"
+BLOOD_GAS_ARTERIAL_FD = MIT_SQL_DIR / "blood_gas_first_day_arterial.sql"
+GCS_FD = MIT_SQL_DIR / "gcs_first_day.sql"
+LABS_FD = MIT_SQL_DIR / "labs_first_day.sql"
+URINE_FD = MIT_SQL_DIR / "urine_output_first_day.sql"
+VENTILATION_DURS = MIT_SQL_DIR / "ventilation_durations.sql"
+VENTILATION_CLASS = MIT_SQL_DIR / "ventilation_classification.sql"
+VENTILATION_FD = MIT_SQL_DIR / "ventilation_first_day.sql"
+VITALS_FD = MIT_SQL_DIR / "vitals_first_day.sql"
+
+SAPSII = MIT_SQL_DIR / "sapsii.sql"
+
+FIRST_DAY_SQL = [
+    BLOOD_GAS_FD,
+    BLOOD_GAS_ARTERIAL_FD,
+    GCS_FD,
+    LABS_FD,
+    URINE_FD,
+    VENTILATION_CLASS,
+    VENTILATION_DURS,
+    VENTILATION_FD,
+    VITALS_FD
+]
+
 
 ARTIFACT_DIR = ROOT_DIR / "artifacts"
 LOG_DIR = ARTIFACT_DIR / "logs"

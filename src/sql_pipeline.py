@@ -5,18 +5,21 @@
 #Add alternate quick run vs. full run options?
 
 from utils.directories import ensure_directories
-from src.data.data_ingestion.load_data import peak_data, create_blank_tables, write_data_to_postgres, copy_tables
+from src.data.data_ingestion.load_data import peak_data, create_blank_tables, copy_tables, create_first_day, create_sapsii
 from src.data.data_ingestion.clean_data import build_icu_table
 
 def process_data():
 
-    ensure_directories()
+    #ensure_directories()
 
-    peak_data()
+    #peak_data()
 
-    create_blank_tables()
+    #create_blank_tables()
 
-    copy_tables()
+    #copy_tables()
+
+    #create_first_day()
+    #create_sapsii()
 
     build_icu_table()
 

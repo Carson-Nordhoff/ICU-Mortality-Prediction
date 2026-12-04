@@ -152,7 +152,7 @@ ICU-Mortality-Prediction/
 │   └── sql_pipeline.py
 ├── third_part_documentation/
 │   └── mit-mimic-code/
-│       └── license-for-postgres_create_tables
+│       └── license-for-mit-sql
 │           └── LICENSE
 ├── utils/
 │   ├── db_config.py

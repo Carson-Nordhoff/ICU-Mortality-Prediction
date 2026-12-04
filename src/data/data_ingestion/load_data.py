@@ -7,7 +7,7 @@ import time
 import pandas as pd
 import gzip, subprocess
 
-from utils.directories import CSV_DIRS, CREATE_TABLES
+from utils.directories import CSV_DIRS, CREATE_TABLES, FIRST_DAY_SQL, SAPSII, DIAGNOSES_ICD
 from utils.logger import get_sql_system_logger
 from utils.get_engine import get_engine
 from utils.format_dataframe import format_dataframe_info
@@ -45,13 +45,24 @@ def run_slq_file(sql_path: Path):
         with engine.begin() as conn:
             conn.exec_driver_sql(sql)
 
-        data_logger.info(f"Successfully created blank tables.")
+        data_logger.info(f"Successfully ran sql: {sql_path}.")
 
     finally:
         engine.dispose()
 
 def create_blank_tables():
     run_slq_file(CREATE_TABLES)
+    data_logger.info("Successfully created blank tables.")
+
+def create_first_day():
+    for sql in FIRST_DAY_SQL:
+        run_slq_file(sql)
+        name = sql.name.split(".")[0].lower()
+        data_logger.info(f"Successfully created first day table: {name}.")
+
+def create_sapsii():
+    run_slq_file(SAPSII)
+    data_logger.info("Successfully ran sapsii.")
 
 def write_data_to_postgres(csv_path: Path, table: str):
 

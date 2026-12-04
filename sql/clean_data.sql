@@ -151,6 +151,7 @@ select
 
     pf.gender,
 
+    isf.icustay_id, -- key for sapsii
     isf.first_careunit,
 
     --vitals
@@ -187,5 +188,5 @@ join patient_features pf
 join admission_features af
     on af.hadm_id = isf.hadm_id
 where isf.los >= 1
-       and ((af.deathtime >= isf.intime + interval '1 day')
-       or af.deathtime is null)
+       and ((af.deathtime >= isf.intime + interval '1 day') or af.deathtime is null)
+       and extract(year from age(isf.intime::date, pf.dob::date)) > 16
