@@ -89,7 +89,9 @@ Other:
 - All deaths or ICU discharges within 24 hours of ICU stay are not included. This is to AVOID: Sub-24 hours of data being treated as a 24 hour window and providing the model trivial predictions.
 - All chart events and labs are averaged from 6 hours before ICU intime and 24 hours after ICU intime. This is to include data within any ED-to-ICU windows and gain a more holistic physiological baseline.
 - StratifiedGroupKFold is used instead of a standard split to avoid entity level leakage (same patient in train/test).
-- The 'comorbidity_score' was removed from the sapsii calculation as the comorbidities are calculated from the icd9_codes in diagnoses_icd.csv, which are not available at inference time.
+- Severity Score:
+  - Between SAPSII, SOFA, and OASIS, SAPSII was selected. This is because while OASIS provides a baseline score, it cannot take advantage of all the data in the MIMIC-III (mainly the labs). SOFA was not chosen as it quantifies organ failure, which is less related to my use-case than SAPSII.
+  - The 'comorbidity_score' was removed from the sapsii calculation as the comorbidities are calculated from the icd9_codes in diagnoses_icd.csv, which are not available at inference time.
 
 ## Model Training & Evaluation
 Baseline Model: Logistic Regression
@@ -110,15 +112,13 @@ ROC_AUC: 0.853
 Brier: 0.140
 
 ## Limitations and Next Steps
+- Add a comparison check between sapsii and my own cohort. Ensure worst-value matching.
 - No missingness checks (Add missingness flags as features)
-- Add MLFlow for experiment tracking, model packaging, etc.
-- Add severity scoring
 - Adjust tuning such that:
   - Parameters are tuned in order of priority
   - The amount of steps per param is determined by priority
   - The step length is determined by param size
 - No interpretability (SHAP)
-- No adults only cutoff for data
 - Demographic data (language, religion, etc.) are currectly used. Further analysis is needed on a larger dataset.
 
 ## Repository Structure
