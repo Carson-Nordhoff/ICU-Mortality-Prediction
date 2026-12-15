@@ -55,7 +55,7 @@ labs = [
 
 numeric_features = ["age"] + vitals + labs
 
-numeric_features_with_sapsii = numeric_features + ["sapsii"]
+numeric_features_with_sapsii = numeric_features + ["sapsii_mimic"]
 
 categorical_features = [
     "marital_status",

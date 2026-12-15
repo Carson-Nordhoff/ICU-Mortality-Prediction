@@ -88,7 +88,8 @@ Other:
 ## Design Choices
 - All deaths or ICU discharges within 24 hours of ICU stay are not included. This is to AVOID: Sub-24 hours of data being treated as a 24 hour window and providing the model trivial predictions.
 - All chart events and labs are averaged from 6 hours before ICU intime and 24 hours after ICU intime. This is to include data within any ED-to-ICU windows and gain a more holistic physiological baseline.
-- StratifiedGroupKFold is used instead of a standard split to avoid entity level leakage (same patient in train/test)
+- StratifiedGroupKFold is used instead of a standard split to avoid entity level leakage (same patient in train/test).
+- The 'comorbidity_score' was removed from the sapsii calculation as the comorbidities are calculated from the icd9_codes in diagnoses_icd.csv, which are not available at inference time.
 
 ## Model Training & Evaluation
 Baseline Model: Logistic Regression

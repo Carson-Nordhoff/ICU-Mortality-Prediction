@@ -140,7 +140,7 @@ sapsii_features as (
     select
         s.icustay_id, --key to join table
 
-        s.sapsii,
+        s.sapsii_mimic,
         s.sapsii_prob
     from sapsii s
 )
@@ -182,7 +182,7 @@ select
     lef.avg_lactate,
 
     --saps
-    saps.sapsii,
+    saps.sapsii_mimic,
     saps.sapsii_prob,
 
     --CALCULATED INFO--

@@ -327,7 +327,7 @@ scorecomp AS (
       WHEN mingcs >= 14 AND mingcs <= 15
       THEN 0
     END AS gcs_score,
-    CASE WHEN aids = 1 THEN 17 WHEN hem = 1 THEN 10 WHEN mets = 1 THEN 9 ELSE 0 END AS comorbidity_score,
+    CASE WHEN aids = 1 THEN 17 WHEN hem = 1 THEN 10 WHEN mets = 1 THEN 9 ELSE 0 END AS comorbidity_score, --leakage?
     CASE
       WHEN admissiontype = 'ScheduledSurgical'
       THEN 0
@@ -350,6 +350,7 @@ SELECT
   ie.hadm_id,
   ie.icustay_id,
   sapsii,
+  sapsii - comorbidity_score as sapsii_mimic,
   CAST(1 AS DOUBLE PRECISION) / (
     1 + EXP(-(
       -7.7631 + 0.0737 * (
