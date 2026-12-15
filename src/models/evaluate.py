@@ -19,16 +19,16 @@ import os
 
 evaluate_logger = get_ml_system_logger(__name__)
 
-def plot_calibration(y_test: list[int], y_probas: list[float]):
+def plot_calibration(y_test: list[int], y_probas: list[float], model: str) -> CalibrationDisplay:
 
-    evaluate_logger.info("Calibration Diagram (Calibration Curve)")
     fig, ax = plt.subplots(figsize=(6, 6))
     display = CalibrationDisplay.from_predictions(
-        y_test, y_probas, n_bins=10, name="Logistic Regression", ax=ax
+        y_test, y_probas, n_bins=10, name=model, ax=ax
     )
 
     plt.title("Reliability Diagram (Calibration Curve)")
-    plt.show()
+
+    return display
 
 type SevenFloats = tuple[
     float,
@@ -40,7 +40,7 @@ type SevenFloats = tuple[
     float
 ]
 
-def evaluate(y_test: list[int], y_preds: list[int], y_probas: list[float], step: str, model: str, fold: int | None) -> SevenFloats:
+def evaluate(y_test: list[int], y_preds: list[int], y_probas: list[float], step: str, model: str, fold: int | None) -> tuple[SevenFloats, CalibrationDisplay]:
 
     acc = accuracy_score(y_test, y_preds)
     precision = precision_score(y_test, y_preds)
@@ -50,7 +50,7 @@ def evaluate(y_test: list[int], y_preds: list[int], y_probas: list[float], step:
     roc_auc = roc_auc_score(y_test, y_probas)
     brier_score = brier_score_loss(y_test, y_probas)
 
-    #plot_calibration(y_test, y_probas)
+    calibration = plot_calibration(y_test, y_probas, model)
 
     metrics = {
         'fold': fold,
@@ -97,4 +97,4 @@ def evaluate(y_test: list[int], y_preds: list[int], y_probas: list[float], step:
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=4)
 
-    return acc, precision, recall, f1, avg_precision, roc_auc, brier_score
+    return acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration

@@ -15,14 +15,17 @@ from src.models.train import (
 from src.models.get_model_objects import MODELS, get_model, get_preprocessor
 from src.models.icu_mortality_model_selection import top_k_models
 from src.models.save_model import save_model, load_model
-from src.models.evaluate import evaluate
+from src.models.evaluate import evaluate, plot_calibration
 
 from utils.directories import ensure_directories
 from utils.logger import get_ml_system_logger
-from utils.read_yaml import model_selection_yaml, hyper_parameter_yaml, formatted_hyper_parameter_yaml
+from utils.read_yaml import general_config, model_selection_yaml, hyper_parameter_yaml, formatted_hyper_parameter_yaml
+
+GENERAL_CONFIG = general_config()
 
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
+from sklearn.metrics import average_precision_score, roc_auc_score, brier_score_loss
 
 import mlflow
 
@@ -50,6 +53,8 @@ labs = [
 ]
 
 numeric_features = ["age"] + vitals + labs
+
+numeric_features_with_sapsii = numeric_features + ["sapsii"]
 
 categorical_features = [
     "marital_status",
@@ -106,7 +111,7 @@ def pipeline():
         groups_train, groups_final_test = groups.iloc[all_train_idx], groups.iloc[all_test_idx]
         train_scale_pos_weight = sum(y_train == 0) / sum(y_train == 1)
 
-        cv_sgkf = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=42)
+        cv_sgkf = StratifiedGroupKFold(n_splits=GENERAL_CONFIG["default_cross_validation"]["folds"], shuffle=True, random_state=42)
 
         #FIRST PASS: Train all default models
         trained_default_models = train_default_models(X_train, y_train, groups_train, cv_sgkf, numeric_features, categorical_features, MODELS, mlflow_tags)
@@ -131,12 +136,16 @@ def pipeline():
 
         best_model_hypertuned, best_model_performance = hypertune(X_train, y_train, groups_train, cv_sgkf, numeric_features, categorical_features, top_model, params, "grid_search", "fine_tune_", mlflow_tags)
 
+        final_model_performances = {}
+
         best_clf = Pipeline(steps=[
             ('preprocessor', get_preprocessor(numeric_features, categorical_features)),
             (top_model, get_model(top_model, train_scale_pos_weight))
         ])
 
         best_clf.set_params(**best_model_hypertuned.best_params_)
+
+        final_final_final_params = best_model_hypertuned.best_params_
 
         with mlflow.start_run(run_name="final_test_" + top_model, nested=True, tags=mlflow_tags):
 
@@ -152,7 +161,10 @@ def pipeline():
             # set a tagv
             mlflow.set_tags({"stage": "final_test", "model": top_model})
 
-            acc, precision, recall, f1, avg_precision, roc_auc, brier_score = evaluate(y_final_test, y_preds, y_probs, "best_model", top_model, None)
+            acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration = evaluate(y_final_test, y_preds, y_probs, "best_model", top_model, None)
+
+            # log the calibration curve
+            mlflow.log_figure(calibration.figure_, "calibration_best.png")
 
             # log the model
             mlflow.sklearn.log_model(
@@ -173,6 +185,82 @@ def pipeline():
                 "brier_score": brier_score
             })
 
+            final_model_performances["w/o_sapsii"] = {
+                'clf': best_clf,
+                'metrics': {
+                    "accuracy": acc,
+                    "precision": precision,
+                    "recall": recall,
+                    "f1": f1,
+                    "avg_precision": avg_precision,
+                    "roc_auc": roc_auc,
+                    "brier_score": brier_score
+                }
+            }
+
+        best_clf_sapsii = Pipeline(steps=[
+            ('preprocessor', get_preprocessor(numeric_features_with_sapsii, categorical_features)),
+            (top_model, get_model(top_model, train_scale_pos_weight))
+        ])
+
+        best_clf_sapsii.set_params(**best_model_hypertuned.best_params_)
+
+        with mlflow.start_run(run_name="final_test_w_sapsii_" + top_model, nested=True, tags=mlflow_tags):
+
+            best_clf_sapsii.fit(X_train, y_train)
+            y_preds = best_clf_sapsii.predict(X_final_test)
+            y_probs = best_clf_sapsii.predict_proba(X_final_test)[:, 1]
+
+            ml_pipeline_logger.info("Final Model Performance With SAPSII")
+
+            # log the parameters
+            mlflow.log_params(best_model_hypertuned.best_params_)
+
+            # set a tag
+            mlflow.set_tags({"stage": "final_test_w_sapsii", "model": top_model})
+
+            acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration = evaluate(y_final_test, y_preds, y_probs, "best_model", top_model, None)
+
+            mlflow.log_figure(calibration.figure_, "calibration_best_w_sapsii.png")
+
+            # log the model
+            mlflow.sklearn.log_model(
+                sk_model=best_clf_sapsii,
+                name="final_model_w_sapsii" + top_model,
+                input_example=None,
+                signature=None,
+                skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree", "xgboost.core.Booster", "xgboost.sklearn.XGBClassifier"]
+            )
+
+            mlflow.log_metrics({
+                "accuracy": acc,
+                "precision": precision,
+                "recall": recall,
+                "f1": f1,
+                "avg_precision": avg_precision,
+                "roc_auc": roc_auc,
+                "brier_score": brier_score
+            })
+
+            final_model_performances["w_sapsii"] = {
+                'clf': best_clf,
+                'metrics': {
+                    "accuracy": acc,
+                    "precision": precision,
+                    "recall": recall,
+                    "f1": f1,
+                    "avg_precision": avg_precision,
+                    "roc_auc": roc_auc,
+                    "brier_score": brier_score
+                }
+            }
+
+        #GET THE TOP MODEL FROM FINAL_TEST With and FINAL test w/o
+
+        final_best_model = top_k_models(final_model_performances, selection_config, selection_config["num_top_models"])[0]
+
+        ml_pipeline_logger.info(f"The best model was: {top_model}_{final_best_model}")
+
         with mlflow.start_run(run_name="final_model", nested=True, tags=mlflow_tags):
 
             # set a tag
@@ -180,8 +268,18 @@ def pipeline():
 
             #Train a final optimal model on all the data.
 
+            if final_best_model == "w/o_sapsii":
+                num_feats = numeric_features
+
+            elif final_best_model == "w_sapsii":
+                num_feats = numeric_features_with_sapsii
+
+            else:
+                ml_pipeline_logger.error("Final Best Model was neither with nor without sapsii.")
+                raise ValueError("Final Best Model was neither with nor without sapsii.")
+
             final_clf = Pipeline(steps=[
-                ('preprocessor', get_preprocessor(numeric_features, categorical_features)),
+                ('preprocessor', get_preprocessor(num_feats, categorical_features)),
                 (top_model, get_model(top_model, all_data_scale_pos_weight))
             ])
 
@@ -196,6 +294,27 @@ def pipeline():
                 signature=None,
                 skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree", "xgboost.core.Booster", "xgboost.sklearn.XGBClassifier"]
             )
+
+        #ADD MORE PIPELINE TO COMPARE FINAL_TEST W/O SAPSII AND WITH
+        #TAKE THE BEST MODEL FROM THOSE
+        #THAT IS WHAT IS USED FOR SAPSII COMPARISON
+        with mlflow.start_run(run_name=f"sapsii_baseline", nested=True, tags=mlflow_tags):
+
+            # SAPSII COMPARISON
+            sapsii_probs = X_final_test["sapsii_prob"]
+            avg_precision = average_precision_score(y_final_test, sapsii_probs)
+            roc_auc = roc_auc_score(y_final_test, sapsii_probs)
+            brier_score = brier_score_loss(y_final_test, sapsii_probs)
+
+            calibration = plot_calibration(y_final_test, sapsii_probs, "sapsii")
+
+            mlflow.log_metrics({
+                "prauc": avg_precision,
+                "rocauc": roc_auc,
+                "brier": brier_score
+            })
+
+            mlflow.log_figure(calibration.figure_, "calibration_sapsii.png")
 
         save_model(final_clf)
         load_check = load_model()

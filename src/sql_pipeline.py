@@ -1,6 +1,4 @@
 #TO-DO
-#MAKE READING IN DATA MORE EFFICIENT
-#MAINLY CHART EVENTS?
 
 #Add alternate quick run vs. full run options?
 

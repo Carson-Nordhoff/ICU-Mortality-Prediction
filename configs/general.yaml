@@ -4,3 +4,6 @@ chunking:
 
 peak_data:
   nrows: 10
+
+default_cross_validation:
+  folds: 3

@@ -32,7 +32,8 @@ WITH cpap AS (
     )
   GROUP BY
     ie.icustay_id
-), surgflag AS (
+),
+surgflag AS (
   SELECT
     adm.hadm_id,
     CASE WHEN LOWER(curr_service) LIKE '%%surg%%' THEN 1 ELSE 0 END AS surgical,
@@ -40,7 +41,8 @@ WITH cpap AS (
   FROM admissions AS adm
   LEFT JOIN services AS se
     ON adm.hadm_id = se.hadm_id
-), comorb AS (
+),
+comorb AS (
   SELECT
     hadm_id,
     MAX(CASE WHEN SUBSTRING(icd9_code FROM 1 FOR 3) BETWEEN '042' AND '044' THEN 1 END) AS aids,
@@ -83,7 +85,8 @@ WITH cpap AS (
   FROM diagnoses_icd
   GROUP BY
     hadm_id
-), pafi1 AS (
+),
+pafi1 AS (
   SELECT
     bg.icustay_id,
     bg.charttime,
@@ -99,7 +102,8 @@ WITH cpap AS (
     ON bg.icustay_id = cp.icustay_id
     AND bg.charttime >= cp.starttime
     AND bg.charttime <= cp.endtime
-), pafi2 AS (
+),
+pafi2 AS (
   SELECT
     icustay_id,
     MIN(pao2fio2) AS pao2fio2_vent_min
@@ -108,7 +112,8 @@ WITH cpap AS (
     vent = 1 OR cpap = 1
   GROUP BY
     icustay_id
-), cohort AS (
+),
+cohort AS (
   SELECT
     ie.subject_id,
     ie.hadm_id,
@@ -166,7 +171,8 @@ WITH cpap AS (
     ON ie.icustay_id = uo.icustay_id
   LEFT JOIN labs_first_day AS labs
     ON ie.icustay_id = labs.icustay_id
-), scorecomp AS (
+),
+scorecomp AS (
   SELECT
     cohort.*,
     CASE
@@ -332,7 +338,8 @@ WITH cpap AS (
       ELSE NULL
     END AS admissiontype_score
   FROM cohort
-), score AS (
+),
+score AS (
   SELECT
     s.*,
     COALESCE(age_score, 0) + COALESCE(hr_score, 0) + COALESCE(sysbp_score, 0) + COALESCE(temp_score, 0) + COALESCE(pao2fio2_score, 0) + COALESCE(uo_score, 0) + COALESCE(bun_score, 0) + COALESCE(wbc_score, 0) + COALESCE(potassium_score, 0) + COALESCE(sodium_score, 0) + COALESCE(bicarbonate_score, 0) + COALESCE(bilirubin_score, 0) + COALESCE(gcs_score, 0) + COALESCE(comorbidity_score, 0) + COALESCE(admissiontype_score, 0) AS sapsii

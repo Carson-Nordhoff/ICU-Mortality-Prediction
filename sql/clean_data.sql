@@ -135,6 +135,14 @@ labevent_features as (
         and le.charttime < it.intime + interval '1 day'
     --endregion
     group by it.icustay_id
+),
+sapsii_features as (
+    select
+        s.icustay_id, --key to join table
+
+        s.sapsii,
+        s.sapsii_prob
+    from sapsii s
 )
 select
     case
@@ -173,6 +181,10 @@ select
     lef.avg_glucose,
     lef.avg_lactate,
 
+    --saps
+    saps.sapsii,
+    saps.sapsii_prob,
+
     --CALCULATED INFO--
     case
         when extract(year from age(isf.intime::date, pf.dob::date)) > 89 then 91.4
@@ -187,6 +199,8 @@ join patient_features pf
     on pf.subject_id = isf.subject_id
 join admission_features af
     on af.hadm_id = isf.hadm_id
+left join sapsii_features saps
+    on isf.icustay_id = saps.icustay_id
 where isf.los >= 1
        and ((af.deathtime >= isf.intime + interval '1 day') or af.deathtime is null)
        and extract(year from age(isf.intime::date, pf.dob::date)) > 16

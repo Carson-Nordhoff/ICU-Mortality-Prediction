@@ -7,6 +7,8 @@ from src.models.evaluate import evaluate
 import pandas as pd
 import mlflow
 
+from typing import Any
+
 scoring = {
     "accuracy": "accuracy",
     "precision": "precision",
@@ -125,7 +127,7 @@ def cross_validate_model(X: pd.DataFrame, y: pd.DataFrame, groups: pd.Series[str
             #set a tag
             mlflow.set_tags({"stage": "default", "model": model_name, "fold": fold})
 
-            acc, precision, recall, f1, avg_precision, roc_auc, brier_score = evaluate(y_val, preds, probs, "default", model_name, fold)
+            acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration = evaluate(y_val, preds, probs, "default", model_name, fold)
 
             mlflow.log_metrics({
                 "accuracy": acc,
