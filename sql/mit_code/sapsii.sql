@@ -354,9 +354,9 @@ SELECT
   CAST(1 AS DOUBLE PRECISION) / (
     1 + EXP(-(
       -7.7631 + 0.0737 * (
-        sapsii
+        (sapsii - comorbidity_score)
       ) + 0.9971 * (
-        LN(sapsii + 1)
+        LN((sapsii - comorbidity_score) + 1)
       )
     ))
   ) AS sapsii_prob,
