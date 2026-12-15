@@ -10,7 +10,8 @@ from src.models.train import (
     train_default_models,
     make_fine_tune_params,
     hypertune,
-    coarse_tune_models
+    coarse_tune_models,
+    final_test
 )
 from src.models.get_model_objects import MODELS, get_model, get_preprocessor
 from src.models.icu_mortality_model_selection import top_k_models
@@ -136,8 +137,6 @@ def pipeline():
 
         best_model_hypertuned, best_model_performance = hypertune(X_train, y_train, groups_train, cv_sgkf, numeric_features, categorical_features, top_model, params, "grid_search", "fine_tune_", mlflow_tags)
 
-        final_model_performances = {}
-
         best_clf = Pipeline(steps=[
             ('preprocessor', get_preprocessor(numeric_features, categorical_features)),
             (top_model, get_model(top_model, train_scale_pos_weight))
@@ -145,58 +144,7 @@ def pipeline():
 
         best_clf.set_params(**best_model_hypertuned.best_params_)
 
-        final_final_final_params = best_model_hypertuned.best_params_
-
-        with mlflow.start_run(run_name="final_test_" + top_model, nested=True, tags=mlflow_tags):
-
-            best_clf.fit(X_train, y_train)
-            y_preds = best_clf.predict(X_final_test)
-            y_probs = best_clf.predict_proba(X_final_test)[:, 1]
-
-            ml_pipeline_logger.info("Final Model Performance")
-
-            # log the parameters
-            mlflow.log_params(best_model_hypertuned.best_params_)
-
-            # set a tagv
-            mlflow.set_tags({"stage": "final_test", "model": top_model})
-
-            acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration = evaluate(y_final_test, y_preds, y_probs, "best_model", top_model, None)
-
-            # log the calibration curve
-            mlflow.log_figure(calibration.figure_, "calibration_best.png")
-
-            # log the model
-            mlflow.sklearn.log_model(
-                sk_model=best_clf,
-                name="final_model_" + top_model,
-                input_example=None,
-                signature=None,
-                skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree", "xgboost.core.Booster", "xgboost.sklearn.XGBClassifier"]
-            )
-
-            mlflow.log_metrics({
-                "accuracy": acc,
-                "precision": precision,
-                "recall": recall,
-                "f1": f1,
-                "avg_precision": avg_precision,
-                "roc_auc": roc_auc,
-                "brier_score": brier_score
-            })
-
-            final_model_performances["w/o_sapsii"] = {
-                'clf': best_clf,
-                'metrics': {
-                    "accuracy": acc,
-                    "precision": precision,
-                    "recall": recall,
-                    "f1": f1,
-                    "avg_precision": avg_precision,
-                    "roc_auc": roc_auc,
-                    "brier_score": brier_score
-                }
-            }
+        final_params = best_model_hypertuned.best_params_
 
         best_clf_sapsii = Pipeline(steps=[
             ('preprocessor', get_preprocessor(numeric_features_with_sapsii, categorical_features)),
@@ -205,55 +153,10 @@ def pipeline():
 
         best_clf_sapsii.set_params(**best_model_hypertuned.best_params_)
 
-        with mlflow.start_run(run_name="final_test_w_sapsii_" + top_model, nested=True, tags=mlflow_tags):
+        final_model_no_sapsii = final_test(X_train, y_train, X_final_test, y_final_test, top_model, mlflow_tags, best_clf, final_params, "_no_sapsii_")
+        final_model_w_sapsii = final_test(X_train, y_train, X_final_test, y_final_test, top_model, mlflow_tags, best_clf_sapsii, final_params, "_w_sapsii_")
 
-            best_clf_sapsii.fit(X_train, y_train)
-            y_preds = best_clf_sapsii.predict(X_final_test)
-            y_probs = best_clf_sapsii.predict_proba(X_final_test)[:, 1]
-
-            ml_pipeline_logger.info("Final Model Performance With SAPSII")
-
-            # log the parameters
-            mlflow.log_params(best_model_hypertuned.best_params_)
-
-            # set a tag
-            mlflow.set_tags({"stage": "final_test_w_sapsii", "model": top_model})
-
-            acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration = evaluate(y_final_test, y_preds, y_probs, "best_model", top_model, None)
-
-            mlflow.log_figure(calibration.figure_, "calibration_best_w_sapsii.png")
-
-            # log the model
-            mlflow.sklearn.log_model(
-                sk_model=best_clf_sapsii,
-                name="final_model_w_sapsii" + top_model,
-                input_example=None,
-                signature=None,
-                skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree", "xgboost.core.Booster", "xgboost.sklearn.XGBClassifier"]
-            )
-
-            mlflow.log_metrics({
-                "accuracy": acc,
-                "precision": precision,
-                "recall": recall,
-                "f1": f1,
-                "avg_precision": avg_precision,
-                "roc_auc": roc_auc,
-                "brier_score": brier_score
-            })
-
-            final_model_performances["w_sapsii"] = {
-                'clf': best_clf,
-                'metrics': {
-                    "accuracy": acc,
-                    "precision": precision,
-                    "recall": recall,
-                    "f1": f1,
-                    "avg_precision": avg_precision,
-                    "roc_auc": roc_auc,
-                    "brier_score": brier_score
-                }
-            }
+        final_model_performances = final_model_no_sapsii | final_model_w_sapsii
 
         #GET THE TOP MODEL FROM FINAL_TEST With and FINAL test w/o
 
@@ -268,10 +171,10 @@ def pipeline():
 
             #Train a final optimal model on all the data.
 
-            if final_best_model == "w/o_sapsii":
+            if final_best_model == "_no_sapsii_":
                 num_feats = numeric_features
 
-            elif final_best_model == "w_sapsii":
+            elif final_best_model == "_w_sapsii_":
                 num_feats = numeric_features_with_sapsii
 
             else:

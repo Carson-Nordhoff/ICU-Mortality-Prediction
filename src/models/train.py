@@ -3,6 +3,7 @@ from utils.logger import get_logger, get_ml_system_logger
 from src.models.get_model_objects import get_pipeline, get_hypertuner
 from sklearn.model_selection import StratifiedGroupKFold, RandomizedSearchCV, GridSearchCV
 from src.models.evaluate import evaluate
+from sklearn.pipeline import Pipeline
 
 import pandas as pd
 import mlflow
@@ -240,3 +241,62 @@ def coarse_tune_models(X, y, groups, cv_sgkf, numeric_features, categorical_feat
             performances.update(performance)
 
     return hypertuned_models, performances
+
+def final_test(X_train: pd.DataFrame, y_train: pd.DataFrame, X_final_test: pd.DataFrame, y_final_test: pd.DataFrame, top_model: str, tags: dict[str, Any], clf: Pipeline, params, stage: str):
+
+    if stage != "_no_sapsii_" and stage != "_w_sapsii_":
+        training_logger.error(f"Stage provided for final testing not recognized. Stage: " + stage)
+        raise ValueError(f"Stage provided for final testing not recognized. Stage: {stage}")
+
+    with mlflow.start_run(run_name="final_test_" + stage + top_model, nested=True, tags=tags):
+
+            clf.fit(X_train, y_train)
+            y_preds = clf.predict(X_final_test)
+            y_probs = clf.predict_proba(X_final_test)[:, 1]
+
+            training_logger.info(f"Final Model Performance Version: {stage}")
+
+            # log the parameters
+            mlflow.log_params(params)
+
+            # set a tagv
+            mlflow.set_tags({"stage": "final_test" + stage, "model": top_model})
+
+            acc, precision, recall, f1, avg_precision, roc_auc, brier_score, calibration = evaluate(y_final_test, y_preds, y_probs, "best_model", top_model, None)
+
+            # log the calibration curve
+            mlflow.log_figure(calibration.figure_, f"calibration_best" + stage + ".png")
+
+            # log the model
+            mlflow.sklearn.log_model(
+                sk_model=clf,
+                name="final_model_" + stage + top_model,
+                input_example=None,
+                signature=None,
+                skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree", "xgboost.core.Booster", "xgboost.sklearn.XGBClassifier"]
+            )
+
+            mlflow.log_metrics({
+                "accuracy": acc,
+                "precision": precision,
+                "recall": recall,
+                "f1": f1,
+                "avg_precision": avg_precision,
+                "roc_auc": roc_auc,
+                "brier_score": brier_score
+            })
+
+            return {
+                stage : {
+                'clf': clf,
+                'metrics': {
+                    "accuracy": acc,
+                    "precision": precision,
+                    "recall": recall,
+                    "f1": f1,
+                    "avg_precision": avg_precision,
+                    "roc_auc": roc_auc,
+                    "brier_score": brier_score
+                    }
+                }
+            }
