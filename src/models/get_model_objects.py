@@ -1,6 +1,7 @@
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 import xgboost as xgb
+from xgboost import XGBClassifier
 
 from utils.logger import get_ml_system_logger
 from utils.read_yaml import general_config
@@ -32,7 +33,7 @@ scoring = {
 CONFIG = general_config()
 SEED = CONFIG["seed"]
 
-def get_model(name: str, scale_pos_weight: float):
+def get_model(name: str, scale_pos_weight: float) -> LogisticRegression | RandomForestClassifier | xgb.XGBClassifier:
 
     match name:
         case "logistic_regression":
@@ -52,8 +53,8 @@ def get_model(name: str, scale_pos_weight: float):
                         random_state=SEED
                     )
         case _:
-            get_model_logger.critical("No model matches provided model.")
-            raise ValueError("No model matches provided model")
+            get_model_logger.critical(f"No model matches: {name}")
+            raise ValueError(f"No model matches: {name}")
 
 def get_preprocessor(numeric_features: list[str], categorical_features: list[str]) -> ColumnTransformer:
 
@@ -81,7 +82,7 @@ def get_pipeline(model_name: str, scale_pos_weight: float, numeric_features: lis
         (model_name, get_model(model_name, scale_pos_weight))
     ])
 
-def get_hypertuner(tuner_name: str, clf: Pipeline, params, sgkf: StratifiedGroupKFold):
+def get_hypertuner(tuner_name: str, clf: Pipeline, params, sgkf: StratifiedGroupKFold) -> GridSearchCV | RandomizedSearchCV:
 
     match tuner_name:
         case "grid_search":
@@ -98,12 +99,13 @@ def get_hypertuner(tuner_name: str, clf: Pipeline, params, sgkf: StratifiedGroup
                 estimator=clf,
                 param_distributions=params,
                 cv=sgkf,
-                n_iter=general_config()["randomized_search_cv"]["n_iter"],
+                n_iter=CONFIG["randomized_search_cv"]["n_iter"],
                 scoring=scoring,
                 refit="recall",
-                error_score="raise"
+                error_score="raise",
+                random_state=SEED
             )
 
         case _:
-            get_model_logger.critical("No hypertuner matches provided name.")
-            raise ValueError("No hypertuner matches provided name.")
+            get_model_logger.critical(f"No hypertuner matches: {tuner_name}")
+            raise ValueError(f"No hypertuner matches: {tuner_name}")
