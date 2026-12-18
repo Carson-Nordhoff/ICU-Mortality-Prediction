@@ -6,4 +6,17 @@ peak_data:
   nrows: 10
 
 default_cross_validation:
-  folds: 3
+  folds: 5
+
+randomized_search_cv:
+  n_iter: 5
+
+seed:
+  42
+
+models:
+  logistic_regression:
+    max_iter: 1000
+
+initial_data_split:
+  n_folds: 5

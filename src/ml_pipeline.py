@@ -23,13 +23,13 @@ from utils.logger import get_ml_system_logger
 from utils.read_yaml import general_config, model_selection_yaml, hyper_parameter_yaml, formatted_hyper_parameter_yaml
 
 GENERAL_CONFIG = general_config()
+SEED = GENERAL_CONFIG["seed"]
 
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import average_precision_score, roc_auc_score, brier_score_loss
 
 import mlflow
-
 
 ml_pipeline_logger = get_ml_system_logger(__name__)
 
@@ -103,7 +103,7 @@ def pipeline():
 
         #Full Data split
         #To keep a chunk of data for final metric test
-        sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
+        sgkf = StratifiedGroupKFold(n_splits=GENERAL_CONFIG["initial_data_split"]["n_folds"], shuffle=True, random_state=SEED)
 
         all_train_idx, all_test_idx = next(sgkf.split(X, y, groups))
 
@@ -112,7 +112,7 @@ def pipeline():
         groups_train, groups_final_test = groups.iloc[all_train_idx], groups.iloc[all_test_idx]
         train_scale_pos_weight = sum(y_train == 0) / sum(y_train == 1)
 
-        cv_sgkf = StratifiedGroupKFold(n_splits=GENERAL_CONFIG["default_cross_validation"]["folds"], shuffle=True, random_state=42)
+        cv_sgkf = StratifiedGroupKFold(n_splits=GENERAL_CONFIG["default_cross_validation"]["folds"], shuffle=True, random_state=SEED)
 
         #FIRST PASS: Train all default models
         trained_default_models = train_default_models(X_train, y_train, groups_train, cv_sgkf, numeric_features, categorical_features, MODELS, mlflow_tags)

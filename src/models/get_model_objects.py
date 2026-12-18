@@ -3,6 +3,7 @@ from sklearn.ensemble import RandomForestClassifier
 import xgboost as xgb
 
 from utils.logger import get_ml_system_logger
+from utils.read_yaml import general_config
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -28,24 +29,27 @@ scoring = {
     "brier_score": "neg_brier_score",
 }
 
+CONFIG = general_config()
+SEED = CONFIG["seed"]
+
 def get_model(name: str, scale_pos_weight: float):
 
     match name:
         case "logistic_regression":
             return LogisticRegression(
                         class_weight='balanced',
-                        random_state=42,
-                        max_iter=1000
+                        random_state=SEED,
+                        max_iter=CONFIG["models"]["logistic_regression"]["max_iter"]
                     )
         case "random_forest":
             return RandomForestClassifier(
                         class_weight='balanced',
-                        random_state=42
+                        random_state=SEED
                     )
         case "xgboost":
             return xgb.XGBClassifier(
                         scale_pos_weight = scale_pos_weight,
-                        random_state=42
+                        random_state=SEED
                     )
         case _:
             get_model_logger.critical("No model matches provided model.")
@@ -94,7 +98,7 @@ def get_hypertuner(tuner_name: str, clf: Pipeline, params, sgkf: StratifiedGroup
                 estimator=clf,
                 param_distributions=params,
                 cv=sgkf,
-                n_iter=3,
+                n_iter=general_config()["randomized_search_cv"]["n_iter"],
                 scoring=scoring,
                 refit="recall",
                 error_score="raise"
