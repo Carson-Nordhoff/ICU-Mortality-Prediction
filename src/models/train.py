@@ -27,11 +27,14 @@ training_logger = get_ml_system_logger(__name__)
 numeric = int | float
 
 def contain_range(nums: list[numeric], min_: numeric, max_: numeric) -> list[numeric]:
-    return [min_ if n < min_ else max_ if n > max_ else n for n in nums]
+    return list(set([min_ if n < min_ else max_ if n > max_ else n for n in nums]))
 
-def make_multiplicative_range(val: numeric, range: list[numeric], param_min: numeric, param_max: numeric) -> list[numeric]:
+def make_multiplicative_range(val: numeric, range: list[numeric], param_min: numeric, param_max: numeric, param_type: str) -> list[numeric]:
 
     nums = [val * modifier for modifier in range]
+
+    if param_type == "randint":
+        nums = [int(round(n)) for n in nums]
 
     return contain_range(nums, param_min, param_max)
 
@@ -62,14 +65,14 @@ def make_fine_tune_params(hypertuned_models, top_model, parameters):
                     if abs(value) <= 0.05:
                         param_range = param_specs["alt"]
                     else:
-                        param_range = make_multiplicative_range(value, param_specs["mult"], param_specs["min"], param_specs["max"])
+                        param_range = make_multiplicative_range(value, param_specs["mult"], param_specs["min"], param_specs["max"], param_specs["type"])
 
                 case "xgboost__min_child_weight":
 
                     if value <= 5:
                         param_range = make_additive_range(value, param_specs["add"], param_specs["min"], param_specs["max"])
                     else:
-                        param_range = make_multiplicative_range(value, param_specs["mult"], param_specs["min"], param_specs["max"])
+                        param_range = make_multiplicative_range(value, param_specs["mult"], param_specs["min"], param_specs["max"], param_specs["type"])
 
                 case _:
 
@@ -80,7 +83,7 @@ def make_fine_tune_params(hypertuned_models, top_model, parameters):
                         param_range = make_additive_range(value, param_specs["add"], param_specs["min"], param_specs["max"])
 
                     elif param_specs["mult"] and param_specs["add"] == "N/A":
-                        param_range = make_multiplicative_range(value, param_specs["mult"], param_specs["min"], param_specs["max"])
+                        param_range = make_multiplicative_range(value, param_specs["mult"], param_specs["min"], param_specs["max"], param_specs["type"])
 
                     else:
                         training_logger.error(f"Cannot fine hypertune on empty parameter list for param {parameter_name}")
@@ -93,7 +96,7 @@ def make_fine_tune_params(hypertuned_models, top_model, parameters):
 
     return params
 
-def cross_validate_model(X: pd.DataFrame, y: pd.DataFrame, groups: pd.Series[str], sgkf: StratifiedGroupKFold, numeric_features: list[str], categorical_features: list[str], model_name: str, mlflow_run_name, mlflow_tags) -> dict[str, dict[str, float]]:
+def cross_validate_model(X: pd.DataFrame, y: pd.Series[bool], groups: pd.Series[str], sgkf: StratifiedGroupKFold, numeric_features: list[str], categorical_features: list[str], model_name: str, mlflow_run_name, mlflow_tags) -> dict[str, dict[str, float]]:
 
     performance = {}
 
@@ -157,7 +160,7 @@ def cross_validate_model(X: pd.DataFrame, y: pd.DataFrame, groups: pd.Series[str
 
     return {model_name: performance[top_model]}
 
-def train_default_models(X, y, groups, sgkf, numeric_features, categorical_features, MODELS, mlflow_tags):
+def train_default_models(X: pd.DataFrame, y: pd.Series[bool], groups: pd.Series[str], sgkf, numeric_features, categorical_features, MODELS, mlflow_tags):
 
     default_model_performances = {}
 
@@ -172,7 +175,7 @@ def train_default_models(X, y, groups, sgkf, numeric_features, categorical_featu
 
     return default_model_performances
 
-def hypertune(X, y, groups, sgkf, numeric_features, categorical_features, model_name, params, tuner_name: str, STAGE, mlflow_tags):
+def hypertune(X: pd.DataFrame, y: pd.Series[bool], groups: pd.Series[str], sgkf, numeric_features, categorical_features, model_name, params, tuner_name: str, STAGE, mlflow_tags):
 
     scale_pos_weight = sum(y==0) / sum(y==1)
 
@@ -229,7 +232,7 @@ def hypertune(X, y, groups, sgkf, numeric_features, categorical_features, model_
 
     return tuner, performance
 
-def coarse_tune_models(X, y, groups, cv_sgkf, numeric_features, categorical_features, top_models, hyperparameters, tuner_name, mlflow_tags):
+def coarse_tune_models(X: pd.DataFrame, y: pd.Series[str], groups: pd.Series[str], cv_sgkf, numeric_features, categorical_features, top_models, hyperparameters, tuner_name, mlflow_tags):
 
     hypertuned_models = {}
     performances = {}
@@ -242,7 +245,7 @@ def coarse_tune_models(X, y, groups, cv_sgkf, numeric_features, categorical_feat
 
     return hypertuned_models, performances
 
-def final_test(X_train: pd.DataFrame, y_train: pd.DataFrame, X_final_test: pd.DataFrame, y_final_test: pd.DataFrame, top_model: str, tags: dict[str, Any], clf: Pipeline, params, stage: str):
+def final_test(X_train: pd.DataFrame, y_train: pd.Series[bool], X_final_test: pd.DataFrame, y_final_test: pd.Series[bool], top_model: str, tags: dict[str, Any], clf: Pipeline, params, stage: str):
 
     if stage != "_no_sapsii_" and stage != "_w_sapsii_":
         training_logger.error(f"Stage provided for final testing not recognized. Stage: " + stage)
